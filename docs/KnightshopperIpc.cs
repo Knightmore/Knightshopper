@@ -1,5 +1,6 @@
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
+using System.Numerics;
 
 namespace Knightshopper.Ipc;
 
@@ -11,6 +12,8 @@ public sealed class KnightshopperIpc : IDisposable
     private readonly ICallGateSubscriber<int, Guid, (int Result, Guid OperationId, string Message)> startShoppingList;
     private readonly ICallGateSubscriber<int, (uint ItemId, uint Quantity)[], (int Result, Guid OperationId, string Message)> startItems;
     private readonly ICallGateSubscriber<int, uint, uint, uint, (int Result, Guid OperationId, string Message)> startItemFromVendor;
+    private readonly ICallGateSubscriber<int, uint, int, CancellationToken,
+        Task<(uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?>> findClosestVendor;
     private readonly ICallGateSubscriber<int, string, (uint ItemId, uint Quantity)[], (int Result, Guid ListId, string Message)> syncShoppingList;
     private readonly ICallGateSubscriber<int, (Guid Id, string Name)[]> getShoppingLists;
     private readonly ICallGateSubscriber<Guid, (int State, int CurrentIndex, int TotalItems, uint CurrentItemId, string Message)> getStatus;
@@ -27,6 +30,9 @@ public sealed class KnightshopperIpc : IDisposable
         startShoppingList = pluginInterface.GetIpcSubscriber<int, Guid, (int Result, Guid OperationId, string Message)>("Knightshopper.Purchase.StartShoppingList");
         startItems = pluginInterface.GetIpcSubscriber<int, (uint ItemId, uint Quantity)[], (int Result, Guid OperationId, string Message)>("Knightshopper.Purchase.StartItems");
         startItemFromVendor = pluginInterface.GetIpcSubscriber<int, uint, uint, uint, (int Result, Guid OperationId, string Message)>("Knightshopper.Purchase.StartItemFromVendor");
+        findClosestVendor = pluginInterface.GetIpcSubscriber<int, uint, int, CancellationToken,
+            Task<(uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?>>(
+            "Knightshopper.Vendor.FindClosestVendor");
         syncShoppingList = pluginInterface.GetIpcSubscriber<int, string, (uint ItemId, uint Quantity)[], (int Result, Guid ListId, string Message)>("Knightshopper.List.SyncShoppingList");
         getShoppingLists = pluginInterface.GetIpcSubscriber<int, (Guid Id, string Name)[]>("Knightshopper.List.GetShoppingLists");
         getStatus = pluginInterface.GetIpcSubscriber<Guid, (int State, int CurrentIndex, int TotalItems, uint CurrentItemId, string Message)>("Knightshopper.Purchase.GetStatus");
@@ -72,6 +78,11 @@ public sealed class KnightshopperIpc : IDisposable
         var response = startItemFromVendor.InvokeFunc((int)currency, itemId, amount, vendorId);
         return new StartResponse((StartResult)response.Result, response.OperationId, response.Message);
     }
+
+    // Requires API version 7 and MappingTheRealm API 7. A subtype of -1 allows any subtype.
+    public Task<(uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?>
+        FindClosestVendorAsync(CurrencyId currency, uint itemId, int subCurrency = -1, CancellationToken token = default) =>
+        findClosestVendor.InvokeFunc((int)currency, itemId, subCurrency, token);
 
     // Requires API version 3. Replaces the named saved list without starting purchases.
     public SyncResponse SyncShoppingList(CurrencyId currency, string name, (uint ItemId, uint Quantity)[] items)

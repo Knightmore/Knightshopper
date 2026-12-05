@@ -71,6 +71,8 @@ Limits: 500 input rows before duplicate merging, a trimmed name of 100 UTF-16 co
 
 JSON requires a Knightshopper build containing this importer; older builds only accept `KS1:`. Knightshopper's Copy button continues producing `KS1:`, preserving vendor, shop, and subtype choices. Existing `KS1:` imports keep working; JSON imports resolve offers afresh for the importing character.
 
+Lists copied with **Use closest vendor** enabled preserve that setting for each flagged row. Importing those rows requires a Knightshopper build with closest-vendor support.
+
 For purchasing directly without saving a list, use [StartItems IPC](IPC.md).
 
 To create or update a named saved list directly, without a clipboard step, use [SyncShoppingList IPC](IPC.md#synchronize-a-saved-list) (API version 3). It accepts currency, name, and item/quantity pairs; omitted and zero-quantity entries are removed.
