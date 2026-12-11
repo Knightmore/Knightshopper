@@ -16,6 +16,7 @@ public sealed class KnightshopperIpc : IDisposable
         Task<(uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?>> findClosestVendor;
     private readonly ICallGateSubscriber<int, string, (uint ItemId, uint Quantity)[], (int Result, Guid ListId, string Message)> syncShoppingList;
     private readonly ICallGateSubscriber<int, (Guid Id, string Name)[]> getShoppingLists;
+    private readonly ICallGateSubscriber<string, (uint ItemId, uint AmountToBuy)[], Task<(int Result, string Message)>> openImportPreview;
     private readonly ICallGateSubscriber<Guid, (int State, int CurrentIndex, int TotalItems, uint CurrentItemId, string Message)> getStatus;
     private readonly ICallGateSubscriber<Guid, bool> isRunning;
     private readonly ICallGateSubscriber<Guid, bool> cancel;
@@ -35,6 +36,8 @@ public sealed class KnightshopperIpc : IDisposable
             "Knightshopper.Vendor.FindClosestVendor");
         syncShoppingList = pluginInterface.GetIpcSubscriber<int, string, (uint ItemId, uint Quantity)[], (int Result, Guid ListId, string Message)>("Knightshopper.List.SyncShoppingList");
         getShoppingLists = pluginInterface.GetIpcSubscriber<int, (Guid Id, string Name)[]>("Knightshopper.List.GetShoppingLists");
+        openImportPreview = pluginInterface.GetIpcSubscriber<string, (uint ItemId, uint AmountToBuy)[], Task<(int Result, string Message)>>(
+            "Knightshopper.List.OpenImportPreview");
         getStatus = pluginInterface.GetIpcSubscriber<Guid, (int State, int CurrentIndex, int TotalItems, uint CurrentItemId, string Message)>("Knightshopper.Purchase.GetStatus");
         isRunning = pluginInterface.GetIpcSubscriber<Guid, bool>("Knightshopper.Purchase.IsRunning");
         cancel = pluginInterface.GetIpcSubscriber<Guid, bool>("Knightshopper.Purchase.Cancel");
@@ -45,6 +48,8 @@ public sealed class KnightshopperIpc : IDisposable
     public event Action<PurchaseFinished>? Finished;
 
     public bool IsAvailable => apiVersion.HasFunction;
+
+    public bool CanOpenImportPreview => openImportPreview.HasFunction;
 
     public int ApiVersion => apiVersion.InvokeFunc();
 
@@ -94,6 +99,10 @@ public sealed class KnightshopperIpc : IDisposable
     // Requires API version 4. Returns every saved list for the currency in display order.
     public (Guid Id, string Name)[] GetShoppingLists(CurrencyId currency) =>
         getShoppingLists.InvokeFunc((int)currency);
+
+    // Requires API version 8. If you have 3 and want 10 total, pass AmountToBuy = 7.
+    public Task<(int Result, string Message)> OpenImportPreviewAsync(string listName, (uint ItemId, uint AmountToBuy)[] items) =>
+        openImportPreview.InvokeFunc(listName, items);
 
     public PurchaseStatus GetStatus(Guid operationId)
     {

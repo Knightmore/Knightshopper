@@ -94,11 +94,19 @@ The **Keep at least** reserve still limits how much a purchase can spend. Manual
 
 `FindClosestVendorAsync` requires Knightshopper API 7 and MappingTheRealm API 7. It ranks the current character's eligible offers by MTR's estimated travel cost. Pass a subtype index to keep the lookup in that subtype, or `-1` for any subtype. The result identifies the logical vendor, shop, and exact NPC actor, territory, and position. A null result means no eligible reachable placement was found. The call neither starts a purchase nor moves the character, and it does not require purchase IPC permission.
 
+## Open a shopping-list import preview
+
+When the user requests an import, check `CanOpenImportPreview` and await `OpenImportPreviewAsync` with the list name, item IDs, and quantities to buy. If the character owns 3 and wants 10 total, send `AmountToBuy: 7u`.
+
+Send a name of 1 to 100 characters and 1 to 500 rows with positive item IDs and amounts. Duplicate item IDs use the largest amount. Knightshopper groups the proposed purchases by currency and shows unavailable items. The player confirms the save in the preview. The call can run without purchase IPC permission and never starts a purchase.
+
+The result codes are `0` for preview queued, `1` for invalid input, `2` when Knightshopper or vendor data is unavailable, `3` when another import preview is active, and `4` when building the preview fails. The result arrives before the player confirms or closes the preview.
+
 ## Calls
 
 | Name | Signature | Result |
 | --- | --- | --- |
-| `Knightshopper.ApiVersion` | `int()` | Current API version: 7. |
+| `Knightshopper.ApiVersion` | `int()` | Current API version: 8. |
 | `Knightshopper.IsBusy` | `bool()` | True while any Knightshopper task is running. |
 | `Knightshopper.Purchase.Start` | `(int Result, Guid OperationId, string Message)(int)` | Start result, operation ID, and message. |
 | `Knightshopper.Purchase.StartShoppingList` | `(int Result, Guid OperationId, string Message)(int, Guid)` | Start a saved list by ID for the requested currency. Requires API version 4. |
@@ -107,6 +115,7 @@ The **Keep at least** reserve still limits how much a purchase can spend. Manual
 | `Knightshopper.Vendor.FindClosestVendor` | `Task<(uint VendorId, uint ShopId, uint ActorId, uint TerritoryId, Vector3 Position, int SubCurrency)?>(int currency, uint itemId, int subCurrency, CancellationToken token)` | Look up the cheapest reachable vendor placement by estimated travel cost. Requires API version 7. |
 | `Knightshopper.List.SyncShoppingList` | `(int Result, Guid ListId, string Message)(int, string, (uint ItemId, uint Quantity)[])` | Sync result, saved list ID, and message. Requires API version 3. |
 | `Knightshopper.List.GetShoppingLists` | `(Guid Id, string Name)[](int)` | All saved lists for a currency, in display order. Requires API version 4. |
+| `Knightshopper.List.OpenImportPreview` | `Task<(int Result, string Message)>(string listName, (uint ItemId, uint AmountToBuy)[] items)` | Queue an import preview. Requires API version 8. |
 | `Knightshopper.Purchase.GetStatus` | `(int State, int CurrentIndex, int TotalItems, uint CurrentItemId, string Message)(Guid)` | State, current index, item count, current item ID, and message. |
 | `Knightshopper.Purchase.IsRunning` | `bool(Guid)` | True while the operation is running or stopping. |
 | `Knightshopper.Purchase.Cancel` | `bool(Guid)` | True when cancellation was requested. |
@@ -145,7 +154,7 @@ if (knightshopper.IsAvailable && knightshopper.ApiVersion >= 4)
 ```csharp
 if (knightshopper.IsAvailable && knightshopper.ApiVersion >= 3)
 {
-    var result = knightshopper.SyncShoppingList(CurrencyId.Gil, "Artisan supplies",
+    var result = knightshopper.SyncShoppingList(CurrencyId.Gil, "Supplies",
         [(firstItemId, 20u), (secondItemId, 0u), (thirdItemId, 5u)]);
     if (!result.Synced)
         PluginLog.Warning("Knightshopper did not sync: {Message}", result.Message);
